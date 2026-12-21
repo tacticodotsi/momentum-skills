@@ -1,0 +1,15 @@
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Node / local tooling
+node_modules/
+npm-debug.log*
+*.log
+
+# Local environment & scratch files
+.env
+.env.*
+tmp/
+*.tmp
