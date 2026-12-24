@@ -30,7 +30,7 @@ Need Momentum locally?
 ### 1. Install Skills with `npx skills`
 
 ```bash
-npx skills add tacticodotai/momentum-skills
+npx skills add tacticodotsi/momentum-skills
 ```
 
 Or clone and copy/symlink `skills/momentum`, `skills/recall`, `skills/sync`, and `skills/detach` into your harness skills folder (`.agents/skills/`, `~/.claude/skills/`, `~/.codex/skills/`, `.cursor/rules/`, `~/.gemini/skills/`, `~/.gemini/antigravity/skills/`, or `~/.codeium/windsurf/skills/`).

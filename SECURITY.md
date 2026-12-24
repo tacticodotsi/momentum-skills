@@ -6,7 +6,7 @@ Please report security vulnerabilities privately rather than opening a public Gi
 
 Submit reports through GitHub Private Vulnerability Reporting:
 
-https://github.com/tacticodotai/momentum-skills/security/advisories/new
+https://github.com/tacticodotsi/momentum-skills/security/advisories/new
 
 Do not include live secrets, API keys, credentials, private keys, or personal memory contents in any report.
 

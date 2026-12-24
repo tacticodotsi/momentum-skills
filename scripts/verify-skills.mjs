@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Automated verification suite for tacticodotai/momentum-skills (v0.8.0 / LEDGE 3.5 + Phase 1.5 hooks).
+ * Automated verification suite for tacticodotsi/momentum-skills (v0.8.0 / LEDGE 3.5 + Phase 1.5 hooks).
  * Zero external dependencies; runs directly with Node.js 18+.
  *
  * Usage:
@@ -826,13 +826,13 @@ check(
   "README.md & harness-setup.md target LEDGE 3.5 (l3.5), npx skills add, $MOMENTUM_HOME, m hooks install, and m mem nudge",
   readme.includes("LEDGE 3.5") &&
     readme.includes("l3.5") &&
-    readme.includes("npx skills add tacticodotai/momentum-skills") &&
+    readme.includes("npx skills add tacticodotsi/momentum-skills") &&
     readme.includes("$MOMENTUM_HOME") &&
     readme.includes("m hooks install") &&
     readme.includes("m mem nudge") &&
     harnessDoc.includes("LEDGE 3.5") &&
     harnessDoc.includes("l3.5") &&
-    harnessDoc.includes("npx skills add tacticodotai/momentum-skills") &&
+    harnessDoc.includes("npx skills add tacticodotsi/momentum-skills") &&
     harnessDoc.includes("$MOMENTUM_HOME") &&
     harnessDoc.includes("m hooks install") &&
     harnessDoc.includes("m mem nudge")
@@ -878,7 +878,8 @@ const bannedPatterns = [
   { label: "incorrect Antigravity workspace hooks path", re: new RegExp(["\\.agent/", "hooks\\.json"].join("")) },
   { label: "incorrect Antigravity global hooks path", re: new RegExp(["\\.gemini/antigravity/", "hooks\\.json"].join("")) },
   { label: "em dash in prose/files", re: new RegExp("\\u2014") },
-  { label: "stale org handle", re: new RegExp(["tactico", "cc"].join(""), "i") },
+  { label: "stale org handle (cc)", re: new RegExp(["tactico", "cc"].join(""), "i") },
+  { label: "stale org handle (dotai)", re: new RegExp(["tactico", "dotai"].join(""), "i") },
   { label: "personal handle", re: new RegExp(["games", "onrblx"].join(""), "i") },
   { label: "Limited/Ltd entity suffix", re: /Tactico\s+(Limited|Ltd)\b/i },
   { label: "OpenAI-style secret key", re: new RegExp(["sk", "-", "[A-Za-z0-9]{20,}"].join("")) },

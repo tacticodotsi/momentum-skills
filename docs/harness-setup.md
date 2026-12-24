@@ -15,7 +15,7 @@ Install Momentum locally if you have not yet:
 Install the skills pack:
 
 ```bash
-npx skills add tacticodotai/momentum-skills
+npx skills add tacticodotsi/momentum-skills
 ```
 
 Install `<10ms`, `$0`-LLM fail-open proactive hooks (`PostToolUse` & `UserPromptSubmit`):
@@ -46,7 +46,7 @@ powershell -NoProfile -Command "try { if (Get-Command m -ErrorAction SilentlyCon
 
 ### Skills-Only Setup
 
-Install with `npx skills add tacticodotai/momentum-skills`, or copy/symlink into `~/.claude/skills/` (global) or `.claude/skills/` (project-local):
+Install with `npx skills add tacticodotsi/momentum-skills`, or copy/symlink into `~/.claude/skills/` (global) or `.claude/skills/` (project-local):
 
 ```bash
 mkdir -p ~/.claude/skills
@@ -111,7 +111,7 @@ For Momentum ADE (`momentumd`) in `.mcp.json`:
 
 ### Skills-Only Setup
 
-Install with `npx skills add tacticodotai/momentum-skills`, or copy/symlink into `~/.codex/skills/` (global) or `.agents/skills/` (project-local):
+Install with `npx skills add tacticodotsi/momentum-skills`, or copy/symlink into `~/.codex/skills/` (global) or `.agents/skills/` (project-local):
 
 ```bash
 mkdir -p ~/.codex/skills
@@ -154,7 +154,7 @@ args = ["mcp", "--standalone"]
 
 ### Skills-Only Setup
 
-Install with `npx skills add tacticodotai/momentum-skills`, or copy `skills/*` into `.agents/skills/` (or link into `.cursor/rules/` for project-scoped rule loading):
+Install with `npx skills add tacticodotsi/momentum-skills`, or copy `skills/*` into `.agents/skills/` (or link into `.cursor/rules/` for project-scoped rule loading):
 
 ```bash
 mkdir -p .agents/skills
@@ -249,7 +249,7 @@ Restart Claude Desktop after saving.
 
 ### Skills-Only Setup
 
-Install with `npx skills add tacticodotai/momentum-skills`, or copy/symlink into `~/.gemini/skills/` (global) or `.agents/skills/` (project-local):
+Install with `npx skills add tacticodotsi/momentum-skills`, or copy/symlink into `~/.gemini/skills/` (global) or `.agents/skills/` (project-local):
 
 ```bash
 mkdir -p ~/.gemini/skills
@@ -302,7 +302,7 @@ Using Momentum ADE (`momentumd`):
 
 ### Skills-Only Setup
 
-Install with `npx skills add tacticodotai/momentum-skills`, or copy/symlink into `~/.agents/skills/` or `~/.gemini/antigravity/skills/` (or `.agents/skills/` inside a repository):
+Install with `npx skills add tacticodotsi/momentum-skills`, or copy/symlink into `~/.agents/skills/` or `~/.gemini/antigravity/skills/` (or `.agents/skills/` inside a repository):
 
 ```bash
 mkdir -p ~/.agents/skills
@@ -355,7 +355,7 @@ Using Momentum ADE (`momentumd`):
 
 ### Skills-Only Setup
 
-Install with `npx skills add tacticodotai/momentum-skills`, or copy/symlink `skills/*` into `~/.codeium/windsurf/skills/` or `.agents/skills/`:
+Install with `npx skills add tacticodotsi/momentum-skills`, or copy/symlink `skills/*` into `~/.codeium/windsurf/skills/` or `.agents/skills/`:
 
 ```bash
 mkdir -p ~/.codeium/windsurf/skills
@@ -406,7 +406,7 @@ Using Momentum ADE (`momentumd`):
 
 ## 8. OpenCode (Proactive Hooks & Skills)
 
-Install skills into `.agents/skills/` (`npx skills add tacticodotai/momentum-skills`) and install proactive hooks in one command:
+Install skills into `.agents/skills/` (`npx skills add tacticodotsi/momentum-skills`) and install proactive hooks in one command:
 
 ```bash
 m hooks install --harness opencode --scope project
