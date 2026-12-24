@@ -65,15 +65,15 @@ command -v m >/dev/null 2>&1 && m mem nudge --stdin --format claude-hook --max-b
 command -v m >/dev/null 2>&1 && m mem nudge --stdin --format cursor-hook --max-bytes 1024 2>/dev/null || true
 ```
 
-### Windows (PowerShell 5.1+ / `cmd.exe` Safe)
+### Windows (PowerShell 5.1+ / `cmd.exe` Safe, BOM-Free UTF-8)
 
-On Windows, prefer `m hooks install --harness <name>` (which emits an OS-native fail-open command automatically). For manual configuration, wrap the call in PowerShell so missing binaries or errors always exit `0` silently (never use POSIX `|| true` in `cmd.exe` or PowerShell 5.1):
+On Windows, prefer `m hooks install --harness <name>` (which emits an OS-native fail-open command automatically). For manual configuration, wrap the call in PowerShell with explicit BOM-free UTF-8 encodings (`[Text.UTF8Encoding]::new($false)`) before reading and piping stdin (Windows PowerShell 5.1 prepends a UTF-8 BOM under `chcp 65001` and corrupts non-ASCII characters under `chcp 437` if encoding is not set explicitly; never use POSIX `|| true` in `cmd.exe` or PowerShell 5.1):
 
 ```powershell
-powershell -NoProfile -Command "try { if (Get-Command m -ErrorAction SilentlyContinue) { $input | m mem nudge --stdin --format hook-text --max-bytes 1024 2>$null } } catch {}; exit 0"
+powershell -NoProfile -Command "try { if (Get-Command m -ErrorAction SilentlyContinue) { $e = [Text.UTF8Encoding]::new($false); [Console]::InputEncoding = $e; [Console]::OutputEncoding = $e; $OutputEncoding = $e; $in = [Console]::In.ReadToEnd(); $in | & m mem nudge --harness <name> --stdin --format <fmt> --max-bytes 1024 2>$null } } catch {}; exit 0"
 ```
 
-Substitute `--format claude-hook` (Claude Code, Gemini CLI) or `--format cursor-hook` (Cursor) as needed for the target harness.
+Replace `<name>` with your harness (`codex`, `cursor`, `agy`, `gemini-cli`, `windsurf`, `opencode`, `claude-code`) and `<fmt>` with `hook-text` (Codex, Antigravity / Agy, Windsurf), `claude-hook` (Claude Code, Gemini CLI), or `cursor-hook` (Cursor).
 
 ## Canonical `nudge` CLI & JSON Schema
 
@@ -99,9 +99,10 @@ Canonical JSON output schema (`--json` or `--format json`):
     {
       "id": "mem_01j9dec1",
       "kind": "constraint",
-      "source_id": "sess_01j9prior",
       "path": "src/auth/tokens.ts",
-      "text": "Refresh token rotation must remain single-use; do not reuse revoked families."
+      "source_id": "sess_01j9prior",
+      "summary": "Refresh token rotation must remain single-use; do not reuse revoked families.",
+      "reason": "path_match"
     }
   ],
   "nudge_text": "[Momentum l3.5] src/auth/tokens.ts: Refresh token rotation must remain single-use (constraint, sess_01j9prior)."

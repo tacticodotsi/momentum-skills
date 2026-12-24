@@ -61,9 +61,10 @@ momentumd mcp --standalone
     {
       "id": "mem_01j9dec1",
       "kind": "decision",
-      "source_id": "sess_01j9prior",
       "path": "src/auth/tokens.ts",
-      "text": "Refresh token rotation must remain single-use across all clients."
+      "source_id": "sess_01j9prior",
+      "summary": "Refresh token rotation must remain single-use across all clients.",
+      "reason": "path_match"
     }
   ],
   "nudge_text": "[Momentum l3.5] src/auth/tokens.ts: Refresh token rotation must remain single-use across all clients (decision, sess_01j9prior)."
@@ -79,7 +80,7 @@ Required top-level fields:
 - `elapsed_ms`: local deterministic lookup duration in milliseconds (`<10ms` target)
 - `hit_count`: number of returned memory items
 - `truncated`: boolean indicating whether output was clipped to respect `--max-bytes 1024`
-- `items`: array of recalled items with source provenance
+- `items`: array of recalled items with source provenance, each containing exact keys `id`, `kind`, `path`, `source_id`, `summary`, and `reason`
 - `nudge_text`: formatted bounded reminder string (`<= 1024` bytes / `<= 1 KiB`, empty string on miss or when unbound)
 
 Supported `nudge --format` values:

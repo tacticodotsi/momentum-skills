@@ -34,7 +34,11 @@ m hooks uninstall --harness <harness> [--scope project|user] [--dry-run] [--json
 
 See [`../hooks/README.md`](../hooks/README.md) for POSIX (`sh`/`bash`/`zsh`) vs. Windows PowerShell fail-open wrappers and the canonical `nudge` JSON schema.
 
-> **Platform note:** All 6 manual JSON templates in `hooks/*.json` are **POSIX (`sh`/`bash`/`zsh`) templates** guarded with `command -v m >/dev/null 2>&1 && ... 2>/dev/null || true`. Because `|| true` fails closed in Windows `cmd.exe` and Windows PowerShell 5.1, Windows users should run **`m hooks install --harness <name>`** (authoritative OS-native generator, previewable via `m hooks print --harness <name>`) or use the PowerShell wrapper in [`../hooks/README.md`](../hooks/README.md).
+> **Platform note:** All 6 manual JSON templates in `hooks/*.json` are **POSIX (`sh`/`bash`/`zsh`) templates** guarded with `command -v m >/dev/null 2>&1 && ... 2>/dev/null || true`. Because `|| true` fails closed in Windows `cmd.exe` and Windows PowerShell 5.1, Windows users should run **`m hooks install --harness <name>`** (authoritative OS-native generator, previewable via `m hooks print --harness <name>`) or use the BOM-free UTF-8 PowerShell fail-open wrapper below (avoiding UTF-8 BOM under `chcp 65001` and non-ASCII corruption under `chcp 437`):
+
+```powershell
+powershell -NoProfile -Command "try { if (Get-Command m -ErrorAction SilentlyContinue) { $e = [Text.UTF8Encoding]::new($false); [Console]::InputEncoding = $e; [Console]::OutputEncoding = $e; $OutputEncoding = $e; $in = [Console]::In.ReadToEnd(); $in | & m mem nudge --harness <name> --stdin --format <fmt> --max-bytes 1024 2>$null } } catch {}; exit 0"
+```
 
 ---
 

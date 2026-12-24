@@ -177,6 +177,29 @@ function validateNudgeSchemaObject(parsed) {
   if (Array.isArray(parsed.items) && typeof parsed.hit_count === "number" && parsed.hit_count !== parsed.items.length) {
     errors.push(`hit_count (${parsed.hit_count}) !== items.length (${parsed.items.length})`);
   }
+  if (Array.isArray(parsed.items)) {
+    parsed.items.forEach((item, idx) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) {
+        errors.push(`items[${idx}] is not a JSON object`);
+        return;
+      }
+      if (Object.prototype.hasOwnProperty.call(item, "text")) {
+        errors.push(`items[${idx}] uses deprecated key 'text' instead of canonical 'summary'`);
+      }
+      for (const ik of CANONICAL_NUDGE_ITEM_KEYS) {
+        if (!Object.prototype.hasOwnProperty.call(item, ik)) {
+          errors.push(`items[${idx}] missing canonical key '${ik}'`);
+        } else if (typeof item[ik] !== "string") {
+          errors.push(`items[${idx}].${ik} expected string, got ${typeof item[ik]}`);
+        }
+      }
+      for (const nonEmptyKey of ["id", "kind", "summary", "reason"]) {
+        if (typeof item[nonEmptyKey] === "string" && item[nonEmptyKey].trim().length === 0) {
+          errors.push(`items[${idx}].${nonEmptyKey} must be non-empty`);
+        }
+      }
+    });
+  }
   return errors;
 }
 
@@ -242,6 +265,18 @@ const CANONICAL_NUDGE_KEYS = [
   "items",
   "nudge_text",
 ];
+
+const CANONICAL_NUDGE_ITEM_KEYS = [
+  "id",
+  "kind",
+  "path",
+  "source_id",
+  "summary",
+  "reason",
+];
+
+const EXACT_POWERSHELL_WRAPPER =
+  'powershell -NoProfile -Command "try { if (Get-Command m -ErrorAction SilentlyContinue) { $e = [Text.UTF8Encoding]::new($false); [Console]::InputEncoding = $e; [Console]::OutputEncoding = $e; $OutputEncoding = $e; $in = [Console]::In.ReadToEnd(); $in | & m mem nudge --harness <name> --stdin --format <fmt> --max-bytes 1024 2>$null } } catch {}; exit 0"';
 
 const EXPECTED_HOOK_TEMPLATES = {
   "antigravity.json": { harness: "agy", format: "hook-text" },
@@ -542,7 +577,7 @@ for (const docRel of ["docs/cli-and-mcp-contract.md", "hooks/README.md"]) {
   nudgeBlocks.forEach((blk, idx) => {
     const errs = validateNudgeSchemaObject(blk);
     check(
-      `${docRel} [nudge JSON #${idx + 1}]: strict field types & hit_count === items.length`,
+      `${docRel} [nudge JSON #${idx + 1}]: strict field types, hit_count === items.length, and exact 6 items[] keys (id/kind/path/source_id/summary/reason)`,
       errs.length === 0,
       errs.join("; ")
     );
@@ -746,6 +781,12 @@ check(
     harnessDoc.includes("PowerShell 5.1") &&
     /authoritative/i.test(harnessDoc) &&
     harnessDoc.includes("m hooks print")
+);
+check(
+  "hooks/README.md & docs/harness-setup.md include exact BOM-free UTF-8 PowerShell 5.1 fail-open wrapper (matching Track 2 cli/src/hooks.rs)",
+  hooksReadme.includes(EXACT_POWERSHELL_WRAPPER) &&
+    harnessDoc.includes(EXACT_POWERSHELL_WRAPPER) &&
+    readText("SECURITY.md").includes("[Text.UTF8Encoding]::new($false)")
 );
 check(
   "hooks/README.md covers <10ms, $0 LLM, <= 1 KiB, PostToolUse, UserPromptSubmit, guarded POSIX + PowerShell helpers, privacy, and m hooks",
