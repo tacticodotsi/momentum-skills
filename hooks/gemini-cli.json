@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "BeforeAgent": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "m mem nudge --harness gemini-cli --stdin --format claude-hook --max-bytes 1024 || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "AfterTool": [
+      {
+        "matcher": "read_file|write_file|replace|run_shell_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "m mem nudge --harness gemini-cli --stdin --format claude-hook --max-bytes 1024 || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

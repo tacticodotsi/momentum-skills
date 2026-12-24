@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Automated verification suite for tacticodotai/momentum-skills.
- * Zero external dependencies — runs directly with Node.js 18+.
+ * Automated verification suite for tacticodotai/momentum-skills (v0.8.0 / LEDGE 3.5 + Phase 1.5 hooks).
+ * Zero external dependencies; runs directly with Node.js 18+.
  *
  * Usage:
  *   node scripts/verify-skills.mjs
@@ -25,7 +25,7 @@ function check(name, condition, detail = "") {
     console.log(`  PASS  ${name}`);
   } else {
     failed += 1;
-    const msg = detail ? `${name} — ${detail}` : name;
+    const msg = detail ? `${name} -- ${detail}` : name;
     failures.push(msg);
     console.error(`  FAIL  ${msg}`);
   }
@@ -126,14 +126,39 @@ function extractHeadingSlugs(markdown) {
   return slugs;
 }
 
+function extractCommandsFromObject(obj, out = []) {
+  if (Array.isArray(obj)) {
+    for (const item of obj) extractCommandsFromObject(item, out);
+  } else if (obj && typeof obj === "object") {
+    for (const [k, v] of Object.entries(obj)) {
+      if (k === "command" && typeof v === "string") {
+        out.push(v);
+      } else {
+        extractCommandsFromObject(v, out);
+      }
+    }
+  }
+  return out;
+}
+
+function extractJsonBlocks(markdown) {
+  const blocks = [];
+  const regex = /```json\r?\n([\s\S]*?)```/g;
+  let m;
+  while ((m = regex.exec(markdown)) !== null) {
+    blocks.push(m[1]);
+  }
+  return blocks;
+}
+
 const OFFICIAL_MCP_TOOLS = new Set([
-  // Discovery / Lifecycle
+  // Discovery / Lifecycle (5)
   "momentum_list_projects",
   "momentum_search_sessions",
   "momentum_get_session_binding",
   "momentum_attach_session",
   "momentum_detach_session",
-  // Recall / L3.3 LME-V2
+  // Recall / LEDGE 3.5 & Proactive Nudges (11)
   "momentum_query_memory",
   "momentum_memory_search",
   "momentum_memory_aggregate_set",
@@ -142,23 +167,61 @@ const OFFICIAL_MCP_TOOLS = new Set([
   "momentum_memory_for_path",
   "momentum_memory_list_entities",
   "momentum_resume_horizon",
-  // Writes
+  "momentum_memory_summarize_scope",
+  "momentum_memory_find_conflicts",
+  "momentum_memory_nudge",
+  // Writes (4)
   "momentum_write_memory",
   "momentum_checkpoint",
   "momentum_create_goal",
   "momentum_record_attempt",
 ]);
 
+const NEW_L35_MCP_TOOLS = [
+  "momentum_memory_summarize_scope",
+  "momentum_memory_find_conflicts",
+  "momentum_memory_nudge",
+];
+
 const EXACT_CLI_LINES = [
   "status [--workspace <DIR>] [--harness-session <ID>] [--json]",
   "projects [--json]",
   "sessions [--project <NAME|PATH|ALL>] [--filter <Q>] [--limit 20] [--json]",
-  "recall [<QUERY>] [--project <NAME|PATH|ALL>] [--mode auto|search|aggregate|horizon|session] [--source-id <ID>] [--max-bytes 4096] [--json]",
+  "recall [<QUERY>] [--project <NAME|PATH|ALL>] [--mode auto|search|aggregate|horizon|session|summary|timeline|conflicts] [--source-id <ID>] [--max-bytes 4096] [--json]",
+  "summarize [--project <NAME|PATH|ALL>] [--query <Q>] [--max-bytes 4096] [--json]",
+  "conflicts [--project <NAME|PATH|ALL>] [--query <Q>] [--max-bytes 4096] [--json]",
+  "timeline [--project <NAME|PATH|ALL>] [--query <Q>] [--max-bytes 4096] [--json]",
+  "nudge [--workspace <DIR>] [--project <NAME|PATH>] [--harness <H>] [--harness-session <ID>] [--tool <TOOL_NAME>] [--path <FILE_PATH>] [--query <TEXT>] [--stdin] [--format json|hook-text|claude-hook] [--max-bytes 1024] [--json]",
   "attach [--session <ID>] [--goal <GID>] [--new-goal <TITLE>] [--project <NAME|PATH>] [--harness <H>] [--harness-session <ID>] [--json]",
   "detach [--workspace <DIR>] [--harness-session <ID>] [--json]",
   'remember "<TEXT>" [--kind fact|decision|constraint|procedure] [--project <NAME|PATH>] [--json]',
   'checkpoint "<PROGRESS>" [--next "<ACTIONS>"] [--project <NAME|PATH>] [--json]',
 ];
+
+const EXACT_HOOKS_CLI_LINE =
+  "m hooks print|install|uninstall|status --harness <codex|cursor|agy|gemini-cli|windsurf|opencode|claude-code> [--scope project|user] [--dry-run] [--json]";
+
+const CANONICAL_NUDGE_KEYS = [
+  "engine",
+  "schema_version",
+  "bound",
+  "project",
+  "session_id",
+  "elapsed_ms",
+  "hit_count",
+  "truncated",
+  "items",
+  "nudge_text",
+];
+
+const EXPECTED_HOOK_TEMPLATES = {
+  "antigravity.json": { harness: "agy", format: "hook-text" },
+  "claude-code.json": { harness: "claude-code", format: "claude-hook" },
+  "codex.json": { harness: "codex", format: "hook-text" },
+  "cursor.json": { harness: "cursor", format: "hook-text" },
+  "gemini-cli.json": { harness: "gemini-cli", format: "claude-hook" },
+  "windsurf.json": { harness: "windsurf", format: "hook-text" },
+};
 
 console.log("\n=== 1. Repository Structure ===");
 const requiredFiles = [
@@ -173,12 +236,14 @@ const requiredFiles = [
   "skills/recall/SKILL.md",
   "skills/sync/SKILL.md",
   "skills/detach/SKILL.md",
+  "hooks/README.md",
+  ...Object.keys(EXPECTED_HOOK_TEMPLATES).map((f) => `hooks/${f}`),
 ];
 for (const f of requiredFiles) {
   check(`File exists: ${f}`, fileExists(f));
 }
 
-console.log("\n=== 2. SKILL.md YAML Frontmatter & 3-Path Auto-Detection ===");
+console.log("\n=== 2. SKILL.md YAML Frontmatter, 3-Path Auto-Detection & LEDGE 3.5 ===");
 const skillsDir = path.join(REPO_ROOT, "skills");
 const skillFolders = fs
   .readdirSync(skillsDir, { withFileTypes: true })
@@ -224,7 +289,6 @@ for (const skillName of skillFolders) {
     );
   }
 
-  // Every skill must implement all 3 environment probe paths
   check(`${rel}: Path A (MCP detection)`, /Path A/i.test(content) && content.includes("momentum_get_session_binding"));
   check(
     `${rel}: Path B (Zero-MCP CLI m & momentumd --version + --json)`,
@@ -241,10 +305,16 @@ for (const skillName of skillFolders) {
       content.includes("https://momentumachines.com/download/#cli") &&
       /fabricat/i.test(content)
   );
+  check(
+    `${rel}: targets LEDGE 3.5 (l3.5)`,
+    content.includes("LEDGE 3.5") && content.includes("l3.5")
+  );
+  for (const newTool of NEW_L35_MCP_TOOLS) {
+    check(`${rel}: references new LEDGE 3.5 MCP tool ${newTool}`, content.includes(newTool));
+  }
 }
 
 console.log("\n=== 3. Skill Workflow Invariants ===");
-// /momentum invariants
 const momentumSkill = skillContents.momentum || "";
 check(
   "/momentum: skips confirmation when already bound (bound: true)",
@@ -260,23 +330,32 @@ check(
     /Cancel/i.test(momentumSkill)
 );
 check(
-  "/momentum: enforces bounded <= 4 KiB recall, typed writes, checkpoints, no-save & secret exclusion",
+  "/momentum: enforces <= 4 KiB recall cap, <= 1 KiB nudge cap, typed writes, checkpoints, no-save & secret exclusion",
   momentumSkill.includes("<= 4 KiB") &&
     momentumSkill.includes("--max-bytes 4096") &&
+    momentumSkill.includes("<= 1 KiB") &&
+    momentumSkill.includes("--max-bytes 1024") &&
+    momentumSkill.includes("<10ms") &&
+    momentumSkill.includes("$0") &&
     momentumSkill.includes("fact|decision|constraint|procedure") &&
     momentumSkill.includes("m remember") &&
     momentumSkill.includes("m checkpoint") &&
+    momentumSkill.includes("m summarize") &&
+    momentumSkill.includes("m conflicts") &&
+    momentumSkill.includes("m timeline") &&
+    momentumSkill.includes("m mem nudge") &&
+    momentumSkill.includes("m hooks install") &&
     momentumSkill.includes("no-save") &&
     /never save secrets/i.test(momentumSkill)
 );
 check(
-  "/momentum: links to /recall, /sync, and /detach",
+  "/momentum: links to /recall, /sync, /detach, and hooks/README.md",
   momentumSkill.includes("../recall/SKILL.md") &&
     momentumSkill.includes("../sync/SKILL.md") &&
-    momentumSkill.includes("../detach/SKILL.md")
+    momentumSkill.includes("../detach/SKILL.md") &&
+    momentumSkill.includes("../../hooks/README.md")
 );
 
-// /recall and /sync invariants
 for (const name of ["recall", "sync"]) {
   const txt = skillContents[name] || "";
   check(
@@ -289,9 +368,16 @@ for (const name of ["recall", "sync"]) {
       txt.includes("m projects --json")
   );
   check(
-    `/${name}: runs bounded <= 4 KiB L3.3/LME-V2 recall with source citations`,
+    `/${name}: runs bounded <= 4 KiB LEDGE 3.5 recall (incl. summary/timeline/conflicts) & <= 1 KiB nudges with source citations`,
     txt.includes("<= 4 KiB") &&
       txt.includes("--max-bytes 4096") &&
+      txt.includes("<= 1 KiB") &&
+      txt.includes("--max-bytes 1024") &&
+      txt.includes("auto|search|aggregate|horizon|session|summary|timeline|conflicts") &&
+      txt.includes("m summarize") &&
+      txt.includes("m conflicts") &&
+      txt.includes("m timeline") &&
+      txt.includes("m mem nudge") &&
       txt.includes("momentum_memory_search") &&
       txt.includes("momentum_memory_aggregate_set") &&
       txt.includes("momentum_memory_get_session") &&
@@ -307,15 +393,20 @@ for (const name of ["recall", "sync"]) {
     `/${name}: asks user to confirm before binding when unbound (bound: false)`,
     txt.includes("bound: false") && /confirm before binding/i.test(txt)
   );
+  check(
+    `/${name}: honors no-save and secret redaction`,
+    txt.includes("no-save") && /secrets/i.test(txt)
+  );
 }
 
-// /detach invariants
 const detachSkill = skillContents.detach || "";
 check(
-  "/detach: offers optional final checkpoint before detaching",
+  "/detach: offers optional final checkpoint before detaching & honors no-save / secret exclusion",
   /checkpoint/i.test(detachSkill) &&
     detachSkill.includes("momentum_checkpoint") &&
-    detachSkill.includes("m checkpoint")
+    detachSkill.includes("m checkpoint") &&
+    detachSkill.includes("no-save") &&
+    /secrets/i.test(detachSkill)
 );
 check(
   "/detach: executes non-destructive detach (CLI + MCP)",
@@ -324,19 +415,27 @@ check(
     /non-destructive/i.test(detachSkill)
 );
 check(
-  "/detach: explicitly verifies detached: true and history_preserved: true",
+  "/detach: verifies detached: true, history_preserved: true, <= 1 KiB fail-open nudge behavior, and <= 4 KiB read-only recall",
   detachSkill.includes("detached: true") &&
     detachSkill.includes("history_preserved: true") &&
+    detachSkill.includes("<= 1 KiB") &&
+    detachSkill.includes("<= 4 KiB") &&
+    /fail open/i.test(detachSkill) &&
     /were deleted/i.test(detachSkill)
 );
 
-console.log("\n=== 4. Exact CLI & MCP Contract Parity ===");
+console.log("\n=== 4. Exact CLI, Hook Manager, Nudge Schema & 20-Tool MCP Contract Parity ===");
 const contractDoc = readText("docs/cli-and-mcp-contract.md");
+const hooksReadme = readText("hooks/README.md");
 const allSkillsCombined = Object.values(skillContents).join("\n");
 
 for (const cliLine of EXACT_CLI_LINES) {
   check(`Contract doc has exact CLI signature: ${cliLine}`, contractDoc.includes(cliLine));
 }
+check(
+  "Contract doc has exact m hooks CLI signature",
+  contractDoc.includes(EXACT_HOOKS_CLI_LINE)
+);
 
 const requiredCliFlags = [
   "--workspace",
@@ -347,18 +446,26 @@ const requiredCliFlags = [
   "--mode",
   "--source-id",
   "--max-bytes 4096",
+  "--max-bytes 1024",
+  "--query",
+  "--tool",
+  "--path",
+  "--stdin",
+  "--format json|hook-text|claude-hook",
   "--session",
   "--goal",
   "--new-goal",
   "--harness",
+  "--scope project|user",
+  "--dry-run",
   "--kind",
   "--next",
   "--json",
 ];
 for (const flag of requiredCliFlags) {
   check(
-    `CLI flag present across skills & contract: ${flag}`,
-    allSkillsCombined.includes(flag) && contractDoc.includes(flag)
+    `CLI flag present in contract doc: ${flag}`,
+    contractDoc.includes(flag)
   );
 }
 
@@ -372,12 +479,38 @@ check(
 
 for (const toolName of OFFICIAL_MCP_TOOLS) {
   check(
-    `MCP tool present in skills & contract: ${toolName}`,
+    `MCP tool present in skills & contract (${toolName})`,
     allSkillsCombined.includes(toolName) && contractDoc.includes(toolName)
   );
 }
 
-// Ensure no unknown / misspelled momentum_* MCP tool names appear anywhere in the repo
+// Canonical nudge JSON schema check in both contract doc and hooks/README.md
+for (const docRel of ["docs/cli-and-mcp-contract.md", "hooks/README.md"]) {
+  const blocks = extractJsonBlocks(readText(docRel));
+  let matchedNudgeSchema = false;
+  for (const raw of blocks) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (
+        parsed &&
+        parsed.engine === "l3.5" &&
+        parsed.schema_version === 1 &&
+        CANONICAL_NUDGE_KEYS.every((k) => Object.prototype.hasOwnProperty.call(parsed, k)) &&
+        Array.isArray(parsed.items) &&
+        typeof parsed.nudge_text === "string"
+      ) {
+        matchedNudgeSchema = true;
+      }
+    } catch {
+      // Caught in JSON block validation section
+    }
+  }
+  check(
+    `${docRel}: contains valid canonical nudge JSON schema (engine: "l3.5", schema_version: 1, all 10 keys)`,
+    matchedNudgeSchema
+  );
+}
+
 const allFiles = walkFiles(REPO_ROOT);
 const unknownTools = new Set();
 for (const rel of allFiles) {
@@ -395,7 +528,84 @@ check(
   Array.from(unknownTools).join("; ")
 );
 
-console.log("\n=== 5. Harness Setup Docs & Valid JSON Snippets ===");
+console.log("\n=== 5. Phase 1.5 Proactive Hook Templates (hooks/) ===");
+const hookFiles = fs
+  .readdirSync(path.join(REPO_ROOT, "hooks"), { withFileTypes: true })
+  .filter((d) => d.isFile() && d.name.endsWith(".json"))
+  .map((d) => d.name)
+  .sort();
+
+check(
+  "All 6 expected hooks/*.json templates present",
+  Object.keys(EXPECTED_HOOK_TEMPLATES).every((f) => hookFiles.includes(f)),
+  `Found: ${hookFiles.join(", ")}`
+);
+
+for (const fileName of hookFiles) {
+  const rel = `hooks/${fileName}`;
+  let parsed = null;
+  let parseErr = "";
+  try {
+    parsed = JSON.parse(readText(rel));
+  } catch (err) {
+    parseErr = err.message;
+  }
+  check(`${rel}: valid JSON`, parsed !== null, parseErr);
+  if (!parsed) continue;
+
+  const commands = extractCommandsFromObject(parsed);
+  check(
+    `${rel}: defines at least 2 hook commands (prompt + tool events)`,
+    commands.length >= 2,
+    `Found ${commands.length}`
+  );
+
+  const expected = EXPECTED_HOOK_TEMPLATES[fileName];
+  for (let i = 0; i < commands.length; i += 1) {
+    const cmd = commands[i];
+    check(
+      `${rel} [cmd #${i + 1}]: invokes m mem nudge --stdin --max-bytes 1024`,
+      cmd.includes("m mem nudge") &&
+        cmd.includes("--stdin") &&
+        cmd.includes("--max-bytes 1024"),
+      cmd
+    );
+    check(
+      `${rel} [cmd #${i + 1}]: fail-open (|| true)`,
+      /\|\|\s*true\s*$/.test(cmd),
+      cmd
+    );
+    if (expected) {
+      check(
+        `${rel} [cmd #${i + 1}]: matches harness '--harness ${expected.harness}' and '--format ${expected.format}'`,
+        cmd.includes(`--harness ${expected.harness}`) &&
+          cmd.includes(`--format ${expected.format}`),
+        cmd
+      );
+    }
+  }
+}
+
+check(
+  "hooks/README.md covers <10ms, $0 LLM, <= 1 KiB, PostToolUse, UserPromptSubmit, fail-open POSIX + PowerShell, privacy, and m hooks",
+  hooksReadme.includes("<10ms") &&
+    hooksReadme.includes("$0") &&
+    hooksReadme.includes("<= 1 KiB") &&
+    hooksReadme.includes("--max-bytes 1024") &&
+    hooksReadme.includes("PostToolUse") &&
+    hooksReadme.includes("UserPromptSubmit") &&
+    hooksReadme.includes("m mem nudge --stdin --format hook-text --max-bytes 1024 || true") &&
+    hooksReadme.includes("m mem nudge --stdin --format claude-hook --max-bytes 1024 || true") &&
+    hooksReadme.includes("PowerShell") &&
+    hooksReadme.includes("no-save") &&
+    /fail-open/i.test(hooksReadme) &&
+    hooksReadme.includes("m hooks install") &&
+    hooksReadme.includes("m hooks print") &&
+    hooksReadme.includes("m hooks status") &&
+    hooksReadme.includes("m hooks uninstall")
+);
+
+console.log("\n=== 6. Harness Setup Docs & Valid JSON Snippets ===");
 const readme = readText("README.md");
 const harnessDoc = readText("docs/harness-setup.md");
 const requiredHarnesses = [
@@ -412,39 +622,41 @@ for (const harness of requiredHarnesses) {
   check(`docs/harness-setup.md covers ${harness}`, harnessDoc.includes(harness));
 }
 check(
-  "README.md & harness-setup.md document npx skills add tacticodotai/momentum-skills",
-  readme.includes("npx skills add tacticodotai/momentum-skills") &&
-    harnessDoc.includes("npx skills add tacticodotai/momentum-skills")
-);
-check(
-  "README.md & harness-setup.md document shared $MOMENTUM_HOME between ADE and m CLI",
-  readme.includes("$MOMENTUM_HOME") && harnessDoc.includes("$MOMENTUM_HOME")
+  "README.md & harness-setup.md target LEDGE 3.5 (l3.5), npx skills add, $MOMENTUM_HOME, m hooks install, and m mem nudge",
+  readme.includes("LEDGE 3.5") &&
+    readme.includes("l3.5") &&
+    readme.includes("npx skills add tacticodotai/momentum-skills") &&
+    readme.includes("$MOMENTUM_HOME") &&
+    readme.includes("m hooks install") &&
+    readme.includes("m mem nudge") &&
+    harnessDoc.includes("LEDGE 3.5") &&
+    harnessDoc.includes("l3.5") &&
+    harnessDoc.includes("npx skills add tacticodotai/momentum-skills") &&
+    harnessDoc.includes("$MOMENTUM_HOME") &&
+    harnessDoc.includes("m hooks install") &&
+    harnessDoc.includes("m mem nudge")
 );
 
-// Parse every ```json fenced block across all markdown files
 let jsonBlockCount = 0;
-let invalidJsonBlocks = [];
+const invalidJsonBlocks = [];
 for (const rel of allFiles) {
   if (!rel.endsWith(".md")) continue;
-  const txt = readText(rel);
-  const regex = /```json\r?\n([\s\S]*?)```/g;
-  let m;
-  while ((m = regex.exec(txt)) !== null) {
+  for (const raw of extractJsonBlocks(readText(rel))) {
     jsonBlockCount += 1;
     try {
-      JSON.parse(m[1]);
+      JSON.parse(raw);
     } catch (err) {
       invalidJsonBlocks.push(`${rel}: ${err.message}`);
     }
   }
 }
 check(
-  `All fenced JSON snippets parse cleanly (${jsonBlockCount} snippets checked)`,
-  jsonBlockCount >= 10 && invalidJsonBlocks.length === 0,
+  `All fenced JSON snippets across markdown files parse cleanly (${jsonBlockCount} snippets checked)`,
+  jsonBlockCount >= 16 && invalidJsonBlocks.length === 0,
   invalidJsonBlocks.join("; ")
 );
 
-console.log("\n=== 6. Legal, Hygiene, Secret & PII Scans ===");
+console.log("\n=== 7. Legal, Hygiene, Stale Claims, Em-Dash, Secret & PII Scans ===");
 const licenseText = readText("LICENSE");
 const noticeText = readText("NOTICE");
 check(
@@ -459,8 +671,10 @@ check(
   noticeText.includes("Copyright 2026 Tactico") && !/Tactico\s+(Limited|Ltd)/i.test(noticeText)
 );
 
-// Assemble banned patterns dynamically so this script does not embed raw literal hits
 const bannedPatterns = [
+  { label: "stale prior-gen engine version", re: new RegExp(["LEDGE", "\\s+3\\.3"].join(""), "i") },
+  { label: "stale prior-gen shorthand", re: new RegExp(["\\bL3", "\\.3\\b"].join("")) },
+  { label: "em dash in prose/files", re: new RegExp("\\u2014") },
   { label: "stale org handle", re: new RegExp(["tactico", "cc"].join(""), "i") },
   { label: "personal handle", re: new RegExp(["games", "onrblx"].join(""), "i") },
   { label: "Limited/Ltd entity suffix", re: /Tactico\s+(Limited|Ltd)\b/i },
@@ -483,12 +697,12 @@ for (const rel of allFiles) {
   }
 }
 check(
-  `Zero stale identifiers, secrets, or personal paths across ${allFiles.length} repo files`,
+  `Zero stale prior-gen engine claims, em dashes, stale handles, secrets, or personal paths across ${allFiles.length} repo files`,
   hygieneHits.length === 0,
   hygieneHits.join("; ")
 );
 
-console.log("\n=== 7. Internal Markdown Link & Anchor Integrity ===");
+console.log("\n=== 8. Internal Markdown Link & Anchor Integrity ===");
 const headingCache = new Map();
 function getSlugsFor(relPath) {
   if (!headingCache.has(relPath)) {

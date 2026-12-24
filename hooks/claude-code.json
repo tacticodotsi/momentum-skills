@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "m mem nudge --harness claude-code --stdin --format claude-hook --max-bytes 1024 || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Read|Edit|Write|MultiEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "m mem nudge --harness claude-code --stdin --format claude-hook --max-bytes 1024 || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

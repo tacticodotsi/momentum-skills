@@ -1,22 +1,38 @@
-# Harness Setup Guide
+# Harness Setup Guide (`LEDGE 3.5` + Proactive Hooks)
 
-This guide gives copy-paste setup instructions for **both** **Skills-only (Zero-MCP)** and **MCP** modes across Claude Code, Codex, Cursor, Claude Desktop, Gemini CLI, Antigravity (Agy), and Windsurf.
+This guide gives copy-paste setup instructions for **Skills-only (Zero-MCP)**, **Phase 1.5 Proactive Hooks (`m mem nudge`)**, and **MCP** modes across Claude Code, Codex, Cursor, Claude Desktop, Gemini CLI, Antigravity (Agy), Windsurf, and OpenCode.
 
 ## Shared `$MOMENTUM_HOME` Store
 
-Both **Momentum ADE** (`momentumd`) and **Momentum CLI** (`m`) store local `LEDGE 3.3` memory in `$MOMENTUM_HOME` (defaulting to the standard platform user data path when unset). You can mix Momentum ADE, `m`, Skills-only CLI mode, and MCP mode across harnesses on the same machine and they will share the same local projects, sessions, decisions, and Execution Horizons.
+Both **Momentum ADE** (`momentumd`) and **Momentum CLI** (`m`) store local `LEDGE 3.5` (`l3.5`) memory in `$MOMENTUM_HOME` (defaulting to the standard platform user data path when unset). Existing `$MOMENTUM_HOME` stores from earlier Momentum releases remain backward-compatible in place. You can mix Momentum ADE, `m`, Skills-only CLI mode, Proactive Hooks, and MCP mode across harnesses on the same machine and they will share the same local projects, sessions, decisions, conflict checks, timelines, and Execution Horizons.
 
 Install Momentum locally if you have not yet:
 - **Momentum ADE (Desktop + `momentumd`):** https://momentumachines.com/download/
 - **Momentum CLI (`m`):** https://momentumachines.com/download/#cli
 
-## Quick Skills Install (Works Across Harnesses)
+## Quick Skills & Hooks Install (Works Across Harnesses)
+
+Install the skills pack:
 
 ```bash
 npx skills add tacticodotai/momentum-skills
 ```
 
-To install manually from a local clone of `tacticodotai/momentum-skills`, copy or symlink `skills/momentum`, `skills/recall`, `skills/sync`, and `skills/detach` into the target harness directory shown below.
+Install `<10ms`, `$0`-LLM fail-open proactive hooks (`PostToolUse` & `UserPromptSubmit`):
+
+```bash
+m hooks install --harness <codex|cursor|agy|gemini-cli|windsurf|opencode|claude-code> [--scope project|user] [--dry-run] [--json]
+```
+
+Inspect, check status, or remove hooks anytime:
+
+```bash
+m hooks print --harness <harness> [--scope project|user] [--json]
+m hooks status --harness <harness> [--scope project|user] [--json]
+m hooks uninstall --harness <harness> [--scope project|user] [--dry-run] [--json]
+```
+
+See [`../hooks/README.md`](../hooks/README.md) for fail-open POSIX/PowerShell wrappers and the canonical `nudge` JSON schema.
 
 ---
 
@@ -31,7 +47,17 @@ mkdir -p ~/.claude/skills
 cp -R skills/momentum skills/recall skills/sync skills/detach ~/.claude/skills/
 ```
 
-With `m` or `momentumd` on `PATH`, run `/momentum`, `/recall`, `/sync`, or `/detach` immediately — no MCP config needed.
+With `m` or `momentumd` on `PATH`, run `/momentum`, `/recall`, `/sync`, or `/detach` immediately without any MCP config.
+
+### Proactive Hooks Setup (`PostToolUse` & `UserPromptSubmit`)
+
+One-command install:
+
+```bash
+m hooks install --harness claude-code --scope project
+```
+
+Or merge [`../hooks/claude-code.json`](../hooks/claude-code.json) into `.claude/settings.json` (or `~/.claude/settings.json`). It invokes `m mem nudge --harness claude-code --stdin --format claude-hook --max-bytes 1024 || true` so missing binaries or unbound workspaces fail open cleanly.
 
 ### MCP Setup (Optional Complement)
 
@@ -86,6 +112,16 @@ mkdir -p ~/.codex/skills
 cp -R skills/momentum skills/recall skills/sync skills/detach ~/.codex/skills/
 ```
 
+### Proactive Hooks Setup
+
+One-command install:
+
+```bash
+m hooks install --harness codex --scope project
+```
+
+Or copy/merge [`../hooks/codex.json`](../hooks/codex.json) into `.codex/hooks.json` (or `~/.codex/hooks.json`).
+
 ### MCP Setup (Optional Complement)
 
 Add one of the following blocks to `~/.codex/config.toml`:
@@ -112,12 +148,22 @@ args = ["mcp", "--standalone"]
 
 ### Skills-Only Setup
 
-Install with `npx skills add tacticodotai/momentum-skills`, or copy `skills/*` into `.agents/skills/` (or convert/link into `.cursor/rules/` for project-scoped rule loading):
+Install with `npx skills add tacticodotai/momentum-skills`, or copy `skills/*` into `.agents/skills/` (or link into `.cursor/rules/` for project-scoped rule loading):
 
 ```bash
 mkdir -p .agents/skills
 cp -R skills/momentum skills/recall skills/sync skills/detach .agents/skills/
 ```
+
+### Proactive Hooks Setup
+
+One-command install:
+
+```bash
+m hooks install --harness cursor --scope project
+```
+
+Or copy/merge [`../hooks/cursor.json`](../hooks/cursor.json) into `.cursor/hooks.json` (or `~/.cursor/hooks.json`).
 
 ### MCP Setup (Optional Complement)
 
@@ -155,7 +201,7 @@ Using Momentum ADE (`momentumd`):
 
 ### Skills Setup
 
-Because Claude Desktop does not provide a default local shell tool, pair the Momentum skills (added as Claude Project instructions or local skills) with **Momentum MCP** so Path A activates automatically.
+Because Claude Desktop does not provide a default local shell tool or `PostToolUse` command hooks, pair the Momentum skills (added as Claude Project instructions or local skills) with **Momentum MCP** so Path A activates automatically (including `momentum_memory_summarize_scope`, `momentum_memory_find_conflicts`, and `momentum_memory_nudge`).
 
 ### MCP Setup (Recommended for Claude Desktop)
 
@@ -204,6 +250,16 @@ mkdir -p ~/.gemini/skills
 cp -R skills/momentum skills/recall skills/sync skills/detach ~/.gemini/skills/
 ```
 
+### Proactive Hooks Setup
+
+One-command install:
+
+```bash
+m hooks install --harness gemini-cli --scope project
+```
+
+Or merge [`../hooks/gemini-cli.json`](../hooks/gemini-cli.json) into `.gemini/settings.json` (or `~/.gemini/settings.json`).
+
 ### MCP Setup (Optional Complement)
 
 Add `mcpServers.momentum` to `~/.gemini/settings.json` (or `.gemini/settings.json`):
@@ -246,6 +302,16 @@ Install with `npx skills add tacticodotai/momentum-skills`, or copy/symlink into
 mkdir -p ~/.agents/skills
 cp -R skills/momentum skills/recall skills/sync skills/detach ~/.agents/skills/
 ```
+
+### Proactive Hooks Setup
+
+One-command install:
+
+```bash
+m hooks install --harness agy --scope project
+```
+
+Or copy/merge [`../hooks/antigravity.json`](../hooks/antigravity.json) into `.agent/hooks.json` (or `~/.gemini/antigravity/hooks.json`).
 
 ### MCP Setup (Optional Complement)
 
@@ -290,6 +356,16 @@ mkdir -p ~/.codeium/windsurf/skills
 cp -R skills/momentum skills/recall skills/sync skills/detach ~/.codeium/windsurf/skills/
 ```
 
+### Proactive Hooks Setup
+
+One-command install:
+
+```bash
+m hooks install --harness windsurf --scope project
+```
+
+Or copy/merge [`../hooks/windsurf.json`](../hooks/windsurf.json) into `.windsurf/hooks.json` (or `~/.codeium/windsurf/hooks.json`).
+
 ### MCP Setup (Optional Complement)
 
 Edit `~/.codeium/windsurf/mcp_config.json`:
@@ -322,9 +398,19 @@ Using Momentum ADE (`momentumd`):
 
 ---
 
+## 8. OpenCode (Proactive Hooks & Skills)
+
+Install skills into `.agents/skills/` (`npx skills add tacticodotai/momentum-skills`) and install proactive hooks in one command:
+
+```bash
+m hooks install --harness opencode --scope project
+```
+
+---
+
 ## Verifying Your Local Setup
 
-After installing skills (and optionally MCP):
+After installing skills, hooks, or MCP:
 
 1. Verify your local binary responds:
    ```bash
@@ -332,11 +418,13 @@ After installing skills (and optionally MCP):
    # or
    momentumd --version
    ```
-2. Verify read-only discovery works against `$MOMENTUM_HOME`:
+2. Verify read-only discovery, `LEDGE 3.5` recall, and deterministic `<10ms` nudges against `$MOMENTUM_HOME`:
    ```bash
    m status --json
    m projects --json
+   m mem nudge --max-bytes 1024 --json
+   m hooks status --harness claude-code --json
    ```
 3. In your coding harness, run `/recall` for an instant zero-prompt recall test, or `/momentum` to bind the full session.
 
-See [`cli-and-mcp-contract.md`](cli-and-mcp-contract.md) for the complete CLI and MCP tool specification.
+See [`cli-and-mcp-contract.md`](cli-and-mcp-contract.md) for the complete `LEDGE 3.5` CLI and MCP specification.

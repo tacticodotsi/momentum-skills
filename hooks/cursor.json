@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeSubmitPrompt": [
+      {
+        "command": "m mem nudge --harness cursor --stdin --format hook-text --max-bytes 1024 || true"
+      }
+    ],
+    "postToolUse": [
+      {
+        "matcher": "Read|Edit|Write|Shell",
+        "command": "m mem nudge --harness cursor --stdin --format hook-text --max-bytes 1024 || true"
+      }
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "type": "command",
+        "command": "m mem nudge --harness codex --stdin --format hook-text --max-bytes 1024 || true",
+        "timeout": 5
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "read_file|apply_patch|shell",
+        "type": "command",
+        "command": "m mem nudge --harness codex --stdin --format hook-text --max-bytes 1024 || true",
+        "timeout": 5
+      }
+    ]
+  }
+}
