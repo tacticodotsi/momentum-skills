@@ -1,6 +1,6 @@
 # CLI and MCP Contract Reference (`LEDGE 3.5` / `l3.5`)
 
-All skills and proactive hook templates in `tacticodotai/momentum-skills` target the exact local **Momentum `LEDGE 3.5` (`l3.5`)** CLI and MCP contracts shared by **Momentum CLI (`m`)** and **Momentum ADE (`momentumd`)** over `$MOMENTUM_HOME`. Existing `$MOMENTUM_HOME` stores created by earlier Momentum releases remain backward-compatible in place.
+All skills and proactive hook templates in `tacticodotsi/momentum-skills` target the exact local **Momentum `LEDGE 3.5` (`l3.5`)** CLI and MCP contracts shared by **Momentum CLI (`m`)** and **Momentum ADE (`momentumd`)** over `$MOMENTUM_HOME`. Existing `$MOMENTUM_HOME` stores created by earlier Momentum releases remain backward-compatible in place.
 
 ## Auto-Detection Matrix
 
