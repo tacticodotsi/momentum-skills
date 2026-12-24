@@ -23,7 +23,7 @@ recall [<QUERY>] [--project <NAME|PATH|ALL>] [--mode auto|search|aggregate|horiz
 summarize [--project <NAME|PATH|ALL>] [--query <Q>] [--max-bytes 4096] [--json]
 conflicts [--project <NAME|PATH|ALL>] [--query <Q>] [--max-bytes 4096] [--json]
 timeline [--project <NAME|PATH|ALL>] [--query <Q>] [--max-bytes 4096] [--json]
-nudge [--workspace <DIR>] [--project <NAME|PATH>] [--harness <H>] [--harness-session <ID>] [--tool <TOOL_NAME>] [--path <FILE_PATH>] [--query <TEXT>] [--stdin] [--format json|hook-text|claude-hook] [--max-bytes 1024] [--json]
+nudge [--workspace <DIR>] [--project <NAME|PATH>] [--harness <H>] [--harness-session <ID>] [--tool <TOOL_NAME>] [--path <FILE_PATH>] [--query <TEXT>] [--stdin] [--format json|hook-text|claude-hook|cursor-hook] [--max-bytes 1024] [--json]
 attach [--session <ID>] [--goal <GID>] [--new-goal <TITLE>] [--project <NAME|PATH>] [--harness <H>] [--harness-session <ID>] [--json]
 detach [--workspace <DIR>] [--harness-session <ID>] [--json]
 remember "<TEXT>" [--kind fact|decision|constraint|procedure] [--project <NAME|PATH>] [--json]
@@ -81,6 +81,12 @@ Required top-level fields:
 - `truncated`: boolean indicating whether output was clipped to respect `--max-bytes 1024`
 - `items`: array of recalled items with source provenance
 - `nudge_text`: formatted bounded reminder string (`<= 1024` bytes / `<= 1 KiB`, empty string on miss or when unbound)
+
+Supported `nudge --format` values:
+- `json`: Canonical `l3.5` schema above (equivalent to `--json`).
+- `hook-text`: Compact bounded plain text (`<= 1024` bytes) for stdout-based harnesses (Codex, Antigravity / Agy, Windsurf).
+- `claude-hook`: Structured JSON (`hookSpecificOutput.additionalContext`) for Claude Code and Gemini CLI.
+- `cursor-hook`: Cursor's documented hook runner JSON (`{"continue": true}` or `{"continue": true, "additional_context": "..."}`).
 
 ## Exact MCP Tool Contract (20 Tools)
 

@@ -2,17 +2,25 @@
   "hooks": {
     "UserPromptSubmit": [
       {
-        "type": "command",
-        "command": "m mem nudge --harness codex --stdin --format hook-text --max-bytes 1024 || true",
-        "timeout": 5
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v m >/dev/null 2>&1 && m mem nudge --harness codex --stdin --format hook-text --max-bytes 1024 2>/dev/null || true",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "PostToolUse": [
       {
         "matcher": "read_file|apply_patch|shell",
-        "type": "command",
-        "command": "m mem nudge --harness codex --stdin --format hook-text --max-bytes 1024 || true",
-        "timeout": 5
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v m >/dev/null 2>&1 && m mem nudge --harness codex --stdin --format hook-text --max-bytes 1024 2>/dev/null || true",
+            "timeout": 5
+          }
+        ]
       }
     ]
   }

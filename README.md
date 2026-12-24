@@ -43,7 +43,7 @@ Install `<10ms`, `$0`-LLM fail-open nudges (`PostToolUse` & `UserPromptSubmit`):
 m hooks install --harness <codex|cursor|agy|gemini-cli|windsurf|opencode|claude-code> [--scope project|user] [--dry-run] [--json]
 ```
 
-Ready-to-copy JSON templates for manual setup live in [`hooks/`](hooks/README.md) (`claude-code.json`, `cursor.json`, `codex.json`, `gemini-cli.json`, `antigravity.json`, `windsurf.json`).
+Ready-to-copy POSIX (`sh`/`bash`/`zsh`) JSON templates for manual setup live in [`hooks/`](hooks/README.md) (`claude-code.json`, `cursor.json`, `codex.json`, `gemini-cli.json`, `antigravity.json`, `windsurf.json`). On Windows, run `m hooks install --harness <name>` (authoritative OS-native generator) or use the PowerShell fail-open wrapper in [`hooks/README.md`](hooks/README.md).
 
 ### 3. Add Zero-Config MCP (Optional Complement)
 

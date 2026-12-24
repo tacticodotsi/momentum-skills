@@ -2,19 +2,19 @@
   "hooks": {
     "pre_user_prompt": [
       {
-        "command": "m mem nudge --harness windsurf --stdin --format hook-text --max-bytes 1024 || true",
+        "command": "command -v m >/dev/null 2>&1 && m mem nudge --harness windsurf --stdin --format hook-text --max-bytes 1024 2>/dev/null || true",
         "show_output": true
       }
     ],
     "post_read_code": [
       {
-        "command": "m mem nudge --harness windsurf --stdin --format hook-text --max-bytes 1024 || true",
+        "command": "command -v m >/dev/null 2>&1 && m mem nudge --harness windsurf --stdin --format hook-text --max-bytes 1024 2>/dev/null || true",
         "show_output": true
       }
     ],
     "post_write_code": [
       {
-        "command": "m mem nudge --harness windsurf --stdin --format hook-text --max-bytes 1024 || true",
+        "command": "command -v m >/dev/null 2>&1 && m mem nudge --harness windsurf --stdin --format hook-text --max-bytes 1024 2>/dev/null || true",
         "show_output": true
       }
     ]

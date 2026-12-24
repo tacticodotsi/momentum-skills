@@ -101,13 +101,14 @@ function stripFencedCodeBlocks(markdown) {
   return markdown.replace(/```[\s\S]*?```/g, "");
 }
 
+// Match GitHub Flavored Markdown (github-slugger) per-space hyphen mapping
 function slugifyHeading(text) {
   return text
     .toLowerCase()
     .replace(/[`*_~]/g, "")
-    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/[^\p{L}\p{N}\s-]/gu, "")
     .trim()
-    .replace(/\s+/g, "-");
+    .replace(/ /g, "-");
 }
 
 function extractHeadingSlugs(markdown) {
@@ -151,6 +152,34 @@ function extractJsonBlocks(markdown) {
   return blocks;
 }
 
+function validateNudgeSchemaObject(parsed) {
+  const errors = [];
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return ["Not a JSON object"];
+  }
+  for (const k of CANONICAL_NUDGE_KEYS) {
+    if (!Object.prototype.hasOwnProperty.call(parsed, k)) {
+      errors.push(`Missing key '${k}'`);
+    }
+  }
+  if (parsed.engine !== "l3.5") errors.push(`Expected engine === "l3.5", got ${JSON.stringify(parsed.engine)}`);
+  if (typeof parsed.schema_version !== "number" || parsed.schema_version !== 1) {
+    errors.push(`Expected numeric schema_version === 1, got ${JSON.stringify(parsed.schema_version)}`);
+  }
+  if (typeof parsed.bound !== "boolean") errors.push(`Expected boolean bound, got ${typeof parsed.bound}`);
+  if (typeof parsed.project !== "string") errors.push(`Expected string project, got ${typeof parsed.project}`);
+  if (typeof parsed.session_id !== "string") errors.push(`Expected string session_id, got ${typeof parsed.session_id}`);
+  if (typeof parsed.elapsed_ms !== "number") errors.push(`Expected number elapsed_ms, got ${typeof parsed.elapsed_ms}`);
+  if (typeof parsed.hit_count !== "number") errors.push(`Expected number hit_count, got ${typeof parsed.hit_count}`);
+  if (typeof parsed.truncated !== "boolean") errors.push(`Expected boolean truncated, got ${typeof parsed.truncated}`);
+  if (!Array.isArray(parsed.items)) errors.push(`Expected array items, got ${typeof parsed.items}`);
+  if (typeof parsed.nudge_text !== "string") errors.push(`Expected string nudge_text, got ${typeof parsed.nudge_text}`);
+  if (Array.isArray(parsed.items) && typeof parsed.hit_count === "number" && parsed.hit_count !== parsed.items.length) {
+    errors.push(`hit_count (${parsed.hit_count}) !== items.length (${parsed.items.length})`);
+  }
+  return errors;
+}
+
 const OFFICIAL_MCP_TOOLS = new Set([
   // Discovery / Lifecycle (5)
   "momentum_list_projects",
@@ -191,7 +220,7 @@ const EXACT_CLI_LINES = [
   "summarize [--project <NAME|PATH|ALL>] [--query <Q>] [--max-bytes 4096] [--json]",
   "conflicts [--project <NAME|PATH|ALL>] [--query <Q>] [--max-bytes 4096] [--json]",
   "timeline [--project <NAME|PATH|ALL>] [--query <Q>] [--max-bytes 4096] [--json]",
-  "nudge [--workspace <DIR>] [--project <NAME|PATH>] [--harness <H>] [--harness-session <ID>] [--tool <TOOL_NAME>] [--path <FILE_PATH>] [--query <TEXT>] [--stdin] [--format json|hook-text|claude-hook] [--max-bytes 1024] [--json]",
+  "nudge [--workspace <DIR>] [--project <NAME|PATH>] [--harness <H>] [--harness-session <ID>] [--tool <TOOL_NAME>] [--path <FILE_PATH>] [--query <TEXT>] [--stdin] [--format json|hook-text|claude-hook|cursor-hook] [--max-bytes 1024] [--json]",
   "attach [--session <ID>] [--goal <GID>] [--new-goal <TITLE>] [--project <NAME|PATH>] [--harness <H>] [--harness-session <ID>] [--json]",
   "detach [--workspace <DIR>] [--harness-session <ID>] [--json]",
   'remember "<TEXT>" [--kind fact|decision|constraint|procedure] [--project <NAME|PATH>] [--json]',
@@ -218,10 +247,13 @@ const EXPECTED_HOOK_TEMPLATES = {
   "antigravity.json": { harness: "agy", format: "hook-text" },
   "claude-code.json": { harness: "claude-code", format: "claude-hook" },
   "codex.json": { harness: "codex", format: "hook-text" },
-  "cursor.json": { harness: "cursor", format: "hook-text" },
+  "cursor.json": { harness: "cursor", format: "cursor-hook" },
   "gemini-cli.json": { harness: "gemini-cli", format: "claude-hook" },
   "windsurf.json": { harness: "windsurf", format: "hook-text" },
 };
+
+const POSIX_GUARDED_CMD_RE =
+  /^command -v m >\/dev\/null 2>&1 && m mem nudge\b.+\s2>\/dev\/null \|\| true$/;
 
 console.log("\n=== 1. Repository Structure ===");
 const requiredFiles = [
@@ -335,6 +367,7 @@ check(
     momentumSkill.includes("--max-bytes 4096") &&
     momentumSkill.includes("<= 1 KiB") &&
     momentumSkill.includes("--max-bytes 1024") &&
+    momentumSkill.includes("--format json|hook-text|claude-hook|cursor-hook") &&
     momentumSkill.includes("<10ms") &&
     momentumSkill.includes("$0") &&
     momentumSkill.includes("fact|decision|constraint|procedure") &&
@@ -373,6 +406,7 @@ for (const name of ["recall", "sync"]) {
       txt.includes("--max-bytes 4096") &&
       txt.includes("<= 1 KiB") &&
       txt.includes("--max-bytes 1024") &&
+      txt.includes("--format json|hook-text|claude-hook|cursor-hook") &&
       txt.includes("auto|search|aggregate|horizon|session|summary|timeline|conflicts") &&
       txt.includes("m summarize") &&
       txt.includes("m conflicts") &&
@@ -436,6 +470,12 @@ check(
   "Contract doc has exact m hooks CLI signature",
   contractDoc.includes(EXACT_HOOKS_CLI_LINE)
 );
+check(
+  "hooks/README.md has exact nudge CLI signature including cursor-hook format",
+  hooksReadme.includes(
+    "nudge [--workspace <DIR>] [--project <NAME|PATH>] [--harness <H>] [--harness-session <ID>] [--tool <TOOL_NAME>] [--path <FILE_PATH>] [--query <TEXT>] [--stdin] [--format json|hook-text|claude-hook|cursor-hook] [--max-bytes 1024] [--json]"
+  )
+);
 
 const requiredCliFlags = [
   "--workspace",
@@ -451,7 +491,7 @@ const requiredCliFlags = [
   "--tool",
   "--path",
   "--stdin",
-  "--format json|hook-text|claude-hook",
+  "--format json|hook-text|claude-hook|cursor-hook",
   "--session",
   "--goal",
   "--new-goal",
@@ -464,8 +504,8 @@ const requiredCliFlags = [
 ];
 for (const flag of requiredCliFlags) {
   check(
-    `CLI flag present in contract doc: ${flag}`,
-    contractDoc.includes(flag)
+    `CLI flag consistent across contract doc & skills: ${flag}`,
+    contractDoc.includes(flag) && allSkillsCombined.includes(flag)
   );
 }
 
@@ -484,31 +524,29 @@ for (const toolName of OFFICIAL_MCP_TOOLS) {
   );
 }
 
-// Canonical nudge JSON schema check in both contract doc and hooks/README.md
+// Strict nudge JSON schema validation (types + hit_count === items.length)
 for (const docRel of ["docs/cli-and-mcp-contract.md", "hooks/README.md"]) {
   const blocks = extractJsonBlocks(readText(docRel));
-  let matchedNudgeSchema = false;
+  const nudgeBlocks = [];
   for (const raw of blocks) {
     try {
       const parsed = JSON.parse(raw);
-      if (
-        parsed &&
-        parsed.engine === "l3.5" &&
-        parsed.schema_version === 1 &&
-        CANONICAL_NUDGE_KEYS.every((k) => Object.prototype.hasOwnProperty.call(parsed, k)) &&
-        Array.isArray(parsed.items) &&
-        typeof parsed.nudge_text === "string"
-      ) {
-        matchedNudgeSchema = true;
+      if (parsed && (Object.prototype.hasOwnProperty.call(parsed, "nudge_text") || Object.prototype.hasOwnProperty.call(parsed, "engine"))) {
+        nudgeBlocks.push(parsed);
       }
     } catch {
       // Caught in JSON block validation section
     }
   }
-  check(
-    `${docRel}: contains valid canonical nudge JSON schema (engine: "l3.5", schema_version: 1, all 10 keys)`,
-    matchedNudgeSchema
-  );
+  check(`${docRel}: contains canonical nudge JSON block`, nudgeBlocks.length >= 1);
+  nudgeBlocks.forEach((blk, idx) => {
+    const errs = validateNudgeSchemaObject(blk);
+    check(
+      `${docRel} [nudge JSON #${idx + 1}]: strict field types & hit_count === items.length`,
+      errs.length === 0,
+      errs.join("; ")
+    );
+  });
 }
 
 const allFiles = walkFiles(REPO_ROOT);
@@ -528,7 +566,7 @@ check(
   Array.from(unknownTools).join("; ")
 );
 
-console.log("\n=== 5. Phase 1.5 Proactive Hook Templates (hooks/) ===");
+console.log("\n=== 5. Phase 1.5 Proactive Hook Templates (hooks/) & Native Schemas ===");
 const hookFiles = fs
   .readdirSync(path.join(REPO_ROOT, "hooks"), { withFileTypes: true })
   .filter((d) => d.isFile() && d.name.endsWith(".json"))
@@ -541,6 +579,7 @@ check(
   `Found: ${hookFiles.join(", ")}`
 );
 
+const parsedHooks = {};
 for (const fileName of hookFiles) {
   const rel = `hooks/${fileName}`;
   let parsed = null;
@@ -552,6 +591,7 @@ for (const fileName of hookFiles) {
   }
   check(`${rel}: valid JSON`, parsed !== null, parseErr);
   if (!parsed) continue;
+  parsedHooks[fileName] = parsed;
 
   const commands = extractCommandsFromObject(parsed);
   check(
@@ -564,20 +604,15 @@ for (const fileName of hookFiles) {
   for (let i = 0; i < commands.length; i += 1) {
     const cmd = commands[i];
     check(
-      `${rel} [cmd #${i + 1}]: invokes m mem nudge --stdin --max-bytes 1024`,
-      cmd.includes("m mem nudge") &&
+      `${rel} [cmd #${i + 1}]: guarded POSIX zero-stderr fail-open (command -v m >/dev/null 2>&1 && m mem nudge ... 2>/dev/null || true)`,
+      POSIX_GUARDED_CMD_RE.test(cmd) &&
         cmd.includes("--stdin") &&
         cmd.includes("--max-bytes 1024"),
       cmd
     );
-    check(
-      `${rel} [cmd #${i + 1}]: fail-open (|| true)`,
-      /\|\|\s*true\s*$/.test(cmd),
-      cmd
-    );
     if (expected) {
       check(
-        `${rel} [cmd #${i + 1}]: matches harness '--harness ${expected.harness}' and '--format ${expected.format}'`,
+        `${rel} [cmd #${i + 1}]: matches '--harness ${expected.harness}' and '--format ${expected.format}'`,
         cmd.includes(`--harness ${expected.harness}`) &&
           cmd.includes(`--format ${expected.format}`),
         cmd
@@ -586,28 +621,153 @@ for (const fileName of hookFiles) {
   }
 }
 
+// Per-template native schema assertions
+if (parsedHooks["codex.json"]) {
+  const h = parsedHooks["codex.json"].hooks;
+  const groups = [...(h?.UserPromptSubmit || []), ...(h?.PostToolUse || [])];
+  const nestedOk =
+    Array.isArray(h?.UserPromptSubmit) &&
+    Array.isArray(h?.PostToolUse) &&
+    groups.length >= 2 &&
+    groups.every(
+      (g) =>
+        !Object.prototype.hasOwnProperty.call(g, "command") &&
+        Array.isArray(g.hooks) &&
+        g.hooks.length >= 1 &&
+        g.hooks.every((item) => item.type === "command" && typeof item.command === "string" && item.timeout === 5)
+    );
+  check("hooks/codex.json: uses nested matcher-group hooks[] schema (not flat command keys)", nestedOk);
+}
+
+if (parsedHooks["claude-code.json"]) {
+  const h = parsedHooks["claude-code.json"].hooks;
+  const groups = [...(h?.UserPromptSubmit || []), ...(h?.PostToolUse || [])];
+  const nestedOk =
+    Array.isArray(h?.UserPromptSubmit) &&
+    Array.isArray(h?.PostToolUse) &&
+    groups.length >= 2 &&
+    groups.every(
+      (g) =>
+        Array.isArray(g.hooks) &&
+        g.hooks.length >= 1 &&
+        g.hooks.every((item) => item.type === "command" && typeof item.command === "string" && item.timeout === 5)
+    );
+  check("hooks/claude-code.json: uses nested matcher-group hooks[] schema with 5s timeout", nestedOk);
+}
+
+if (parsedHooks["gemini-cli.json"]) {
+  const h = parsedHooks["gemini-cli.json"].hooks;
+  const groups = [...(h?.BeforeAgent || []), ...(h?.AfterTool || [])];
+  const msOk =
+    Array.isArray(h?.BeforeAgent) &&
+    Array.isArray(h?.AfterTool) &&
+    groups.length >= 2 &&
+    groups.every(
+      (g) =>
+        Array.isArray(g.hooks) &&
+        g.hooks.length >= 1 &&
+        g.hooks.every(
+          (item) =>
+            item.type === "command" &&
+            typeof item.command === "string" &&
+            typeof item.timeout === "number" &&
+            item.timeout >= 1000
+        )
+    );
+  check("hooks/gemini-cli.json: uses BeforeAgent/AfterTool nested hooks[] with timeout in milliseconds (>= 1000)", msOk);
+}
+
+if (parsedHooks["antigravity.json"]) {
+  const entry = parsedHooks["antigravity.json"]["momentum-nudge"];
+  const agyOk =
+    Boolean(entry) &&
+    !Object.prototype.hasOwnProperty.call(parsedHooks["antigravity.json"], "hooks") &&
+    Array.isArray(entry.PreInvocation) &&
+    entry.PreInvocation.length >= 1 &&
+    entry.PreInvocation.every(
+      (item) => item.type === "command" && typeof item.command === "string" && item.timeout === 5
+    ) &&
+    Array.isArray(entry.PostToolUse) &&
+    entry.PostToolUse.length >= 1 &&
+    entry.PostToolUse.every(
+      (g) =>
+        typeof g.matcher === "string" &&
+        Array.isArray(g.hooks) &&
+        g.hooks.length >= 1 &&
+        g.hooks.every((item) => item.type === "command" && typeof item.command === "string" && item.timeout === 5)
+    );
+  check(
+    "hooks/antigravity.json: uses official named 'momentum-nudge' schema with PreInvocation & nested PostToolUse.hooks[]",
+    agyOk
+  );
+}
+
+if (parsedHooks["cursor.json"]) {
+  const c = parsedHooks["cursor.json"];
+  const cursorOk =
+    c.version === 1 &&
+    Array.isArray(c.hooks?.beforeSubmitPrompt) &&
+    Array.isArray(c.hooks?.postToolUse) &&
+    [...c.hooks.beforeSubmitPrompt, ...c.hooks.postToolUse].every(
+      (item) => typeof item.command === "string" && item.command.includes("--format cursor-hook")
+    );
+  check("hooks/cursor.json: uses version 1 beforeSubmitPrompt/postToolUse with --format cursor-hook", cursorOk);
+}
+
+if (parsedHooks["windsurf.json"]) {
+  const h = parsedHooks["windsurf.json"].hooks;
+  const wsOk =
+    Array.isArray(h?.pre_user_prompt) &&
+    Array.isArray(h?.post_read_code) &&
+    Array.isArray(h?.post_write_code) &&
+    [...h.pre_user_prompt, ...h.post_read_code, ...h.post_write_code].every(
+      (item) => typeof item.command === "string" && item.show_output === true
+    );
+  check("hooks/windsurf.json: uses pre_user_prompt/post_read_code/post_write_code with show_output: true", wsOk);
+}
+
+const harnessDoc = readText("docs/harness-setup.md");
 check(
-  "hooks/README.md covers <10ms, $0 LLM, <= 1 KiB, PostToolUse, UserPromptSubmit, fail-open POSIX + PowerShell, privacy, and m hooks",
+  "hooks/README.md & docs/harness-setup.md document official Antigravity paths (.agents/hooks.json & ~/.gemini/config/hooks.json)",
+  hooksReadme.includes(".agents/hooks.json") &&
+    hooksReadme.includes("~/.gemini/config/hooks.json") &&
+    harnessDoc.includes(".agents/hooks.json") &&
+    harnessDoc.includes("~/.gemini/config/hooks.json")
+);
+check(
+  "hooks/README.md & docs/harness-setup.md label hooks/*.json as POSIX templates, warn on Windows cmd.exe/PowerShell 5.1, and cite m hooks print as authoritative",
+  /POSIX/i.test(hooksReadme) &&
+    hooksReadme.includes("cmd.exe") &&
+    hooksReadme.includes("PowerShell 5.1") &&
+    /authoritative/i.test(hooksReadme) &&
+    hooksReadme.includes("m hooks print") &&
+    /POSIX/i.test(harnessDoc) &&
+    harnessDoc.includes("cmd.exe") &&
+    harnessDoc.includes("PowerShell 5.1") &&
+    /authoritative/i.test(harnessDoc) &&
+    harnessDoc.includes("m hooks print")
+);
+check(
+  "hooks/README.md covers <10ms, $0 LLM, <= 1 KiB, PostToolUse, UserPromptSubmit, guarded POSIX + PowerShell helpers, privacy, and m hooks",
   hooksReadme.includes("<10ms") &&
     hooksReadme.includes("$0") &&
     hooksReadme.includes("<= 1 KiB") &&
     hooksReadme.includes("--max-bytes 1024") &&
     hooksReadme.includes("PostToolUse") &&
     hooksReadme.includes("UserPromptSubmit") &&
-    hooksReadme.includes("m mem nudge --stdin --format hook-text --max-bytes 1024 || true") &&
-    hooksReadme.includes("m mem nudge --stdin --format claude-hook --max-bytes 1024 || true") &&
+    hooksReadme.includes("command -v m >/dev/null 2>&1 && m mem nudge --stdin --format hook-text --max-bytes 1024 2>/dev/null || true") &&
+    hooksReadme.includes("command -v m >/dev/null 2>&1 && m mem nudge --stdin --format claude-hook --max-bytes 1024 2>/dev/null || true") &&
+    hooksReadme.includes("command -v m >/dev/null 2>&1 && m mem nudge --stdin --format cursor-hook --max-bytes 1024 2>/dev/null || true") &&
     hooksReadme.includes("PowerShell") &&
     hooksReadme.includes("no-save") &&
     /fail-open/i.test(hooksReadme) &&
     hooksReadme.includes("m hooks install") &&
-    hooksReadme.includes("m hooks print") &&
     hooksReadme.includes("m hooks status") &&
     hooksReadme.includes("m hooks uninstall")
 );
 
 console.log("\n=== 6. Harness Setup Docs & Valid JSON Snippets ===");
 const readme = readText("README.md");
-const harnessDoc = readText("docs/harness-setup.md");
 const requiredHarnesses = [
   "Claude Code",
   "Codex",
@@ -673,7 +833,9 @@ check(
 
 const bannedPatterns = [
   { label: "stale prior-gen engine version", re: new RegExp(["LEDGE", "\\s+3\\.3"].join(""), "i") },
-  { label: "stale prior-gen shorthand", re: new RegExp(["\\bL3", "\\.3\\b"].join("")) },
+  { label: "stale prior-gen shorthand", re: new RegExp(["\\bL3", "\\.3\\b"].join(""), "i") },
+  { label: "incorrect Antigravity workspace hooks path", re: new RegExp(["\\.agent/", "hooks\\.json"].join("")) },
+  { label: "incorrect Antigravity global hooks path", re: new RegExp(["\\.gemini/antigravity/", "hooks\\.json"].join("")) },
   { label: "em dash in prose/files", re: new RegExp("\\u2014") },
   { label: "stale org handle", re: new RegExp(["tactico", "cc"].join(""), "i") },
   { label: "personal handle", re: new RegExp(["games", "onrblx"].join(""), "i") },
@@ -684,7 +846,8 @@ const bannedPatterns = [
   { label: "AWS access key", re: new RegExp(["AK", "IA[0-9A-Z]{16}"].join("")) },
   { label: "Slack bot token", re: new RegExp(["xox", "[baprs]-[0-9A-Za-z-]{10,}"].join("")) },
   { label: "PEM private key block", re: new RegExp(["-----BEGIN ", "(RSA |EC |OPENSSH )?PRIVATE KEY-----"].join("")) },
-  { label: "Windows local user path", re: new RegExp(["C:\\\\", "Users\\\\", "Games"].join(""), "i") },
+  { label: "Windows local user path", re: new RegExp(["[A-Za-z]:", "[\\\\/]+", "Users", "[\\\\/]"].join(""), "i") },
+  { label: "POSIX local user home path", re: new RegExp(["(?<![A-Za-z0-9_.-])/", "(Users", "|home)/", "[A-Za-z0-9._-]+"].join("")) },
 ];
 
 const hygieneHits = [];
@@ -697,7 +860,7 @@ for (const rel of allFiles) {
   }
 }
 check(
-  `Zero stale prior-gen engine claims, em dashes, stale handles, secrets, or personal paths across ${allFiles.length} repo files`,
+  `Zero stale prior-gen claims, bad Antigravity paths, em dashes, stale handles, secrets, or local user paths across ${allFiles.length} repo files`,
   hygieneHits.length === 0,
   hygieneHits.join("; ")
 );

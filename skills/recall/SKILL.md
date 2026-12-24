@@ -74,7 +74,7 @@ Record `bound` (`true` or `false`) and, if bound, the currently bound project an
      m summarize [--project "<NAME|PATH|ALL>"] [--query "<Q>"] --max-bytes 4096 --json
      m conflicts [--project "<NAME|PATH|ALL>"] [--query "<Q>"] --max-bytes 4096 --json
      m timeline [--project "<NAME|PATH|ALL>"] [--query "<Q>"] --max-bytes 4096 --json
-     m mem nudge [--workspace "<DIR>"] [--project "<NAME|PATH>"] [--path "<FILE_PATH>"] [--query "<TEXT>"] --max-bytes 1024 --json
+     m mem nudge [--workspace "<DIR>"] [--project "<NAME|PATH>"] [--path "<FILE_PATH>"] [--query "<TEXT>"] [--stdin] [--format json|hook-text|claude-hook|cursor-hook] --max-bytes 1024 --json
      ```
      (Substitute `momentumd mem` for `m` when running via Momentum ADE daemon.)
 

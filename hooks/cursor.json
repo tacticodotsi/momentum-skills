@@ -3,13 +3,13 @@
   "hooks": {
     "beforeSubmitPrompt": [
       {
-        "command": "m mem nudge --harness cursor --stdin --format hook-text --max-bytes 1024 || true"
+        "command": "command -v m >/dev/null 2>&1 && m mem nudge --harness cursor --stdin --format cursor-hook --max-bytes 1024 2>/dev/null || true"
       }
     ],
     "postToolUse": [
       {
         "matcher": "Read|Edit|Write|Shell",
-        "command": "m mem nudge --harness cursor --stdin --format hook-text --max-bytes 1024 || true"
+        "command": "command -v m >/dev/null 2>&1 && m mem nudge --harness cursor --stdin --format cursor-hook --max-bytes 1024 2>/dev/null || true"
       }
     ]
   }

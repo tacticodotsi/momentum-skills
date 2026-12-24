@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "m mem nudge --harness claude-code --stdin --format claude-hook --max-bytes 1024 || true",
+            "command": "command -v m >/dev/null 2>&1 && m mem nudge --harness claude-code --stdin --format claude-hook --max-bytes 1024 2>/dev/null || true",
             "timeout": 5
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "m mem nudge --harness claude-code --stdin --format claude-hook --max-bytes 1024 || true",
+            "command": "command -v m >/dev/null 2>&1 && m mem nudge --harness claude-code --stdin --format claude-hook --max-bytes 1024 2>/dev/null || true",
             "timeout": 5
           }
         ]

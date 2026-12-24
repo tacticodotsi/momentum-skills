@@ -32,7 +32,9 @@ m hooks status --harness <harness> [--scope project|user] [--json]
 m hooks uninstall --harness <harness> [--scope project|user] [--dry-run] [--json]
 ```
 
-See [`../hooks/README.md`](../hooks/README.md) for fail-open POSIX/PowerShell wrappers and the canonical `nudge` JSON schema.
+See [`../hooks/README.md`](../hooks/README.md) for POSIX (`sh`/`bash`/`zsh`) vs. Windows PowerShell fail-open wrappers and the canonical `nudge` JSON schema.
+
+> **Platform note:** All 6 manual JSON templates in `hooks/*.json` are **POSIX (`sh`/`bash`/`zsh`) templates** guarded with `command -v m >/dev/null 2>&1 && ... 2>/dev/null || true`. Because `|| true` fails closed in Windows `cmd.exe` and Windows PowerShell 5.1, Windows users should run **`m hooks install --harness <name>`** (authoritative OS-native generator, previewable via `m hooks print --harness <name>`) or use the PowerShell wrapper in [`../hooks/README.md`](../hooks/README.md).
 
 ---
 
@@ -57,7 +59,7 @@ One-command install:
 m hooks install --harness claude-code --scope project
 ```
 
-Or merge [`../hooks/claude-code.json`](../hooks/claude-code.json) into `.claude/settings.json` (or `~/.claude/settings.json`). It invokes `m mem nudge --harness claude-code --stdin --format claude-hook --max-bytes 1024 || true` so missing binaries or unbound workspaces fail open cleanly.
+Or merge the POSIX template [`../hooks/claude-code.json`](../hooks/claude-code.json) into `.claude/settings.json` (or `~/.claude/settings.json`). It invokes `command -v m >/dev/null 2>&1 && m mem nudge --harness claude-code --stdin --format claude-hook --max-bytes 1024 2>/dev/null || true` so missing binaries or unbound workspaces fail open cleanly with zero stderr noise. On Windows, run `m hooks install --harness claude-code` or use the PowerShell wrapper in [`../hooks/README.md`](../hooks/README.md).
 
 ### MCP Setup (Optional Complement)
 
@@ -120,7 +122,7 @@ One-command install:
 m hooks install --harness codex --scope project
 ```
 
-Or copy/merge [`../hooks/codex.json`](../hooks/codex.json) into `.codex/hooks.json` (or `~/.codex/hooks.json`).
+Or copy/merge the POSIX template [`../hooks/codex.json`](../hooks/codex.json) (nested matcher-group `hooks[]` format) into `.codex/hooks.json` (or `~/.codex/hooks.json`). On Windows, run `m hooks install --harness codex`.
 
 ### MCP Setup (Optional Complement)
 
@@ -163,7 +165,7 @@ One-command install:
 m hooks install --harness cursor --scope project
 ```
 
-Or copy/merge [`../hooks/cursor.json`](../hooks/cursor.json) into `.cursor/hooks.json` (or `~/.cursor/hooks.json`).
+Or copy/merge the POSIX template [`../hooks/cursor.json`](../hooks/cursor.json) (uses `--format cursor-hook` to emit Cursor's `{"continue": true, ...}` JSON contract) into `.cursor/hooks.json` (or `~/.cursor/hooks.json`). On Windows, run `m hooks install --harness cursor`.
 
 ### MCP Setup (Optional Complement)
 
@@ -258,7 +260,7 @@ One-command install:
 m hooks install --harness gemini-cli --scope project
 ```
 
-Or merge [`../hooks/gemini-cli.json`](../hooks/gemini-cli.json) into `.gemini/settings.json` (or `~/.gemini/settings.json`).
+Or merge the POSIX template [`../hooks/gemini-cli.json`](../hooks/gemini-cli.json) (uses `timeout: 5000` in milliseconds and `--format claude-hook`) into `.gemini/settings.json` (or `~/.gemini/settings.json`). On Windows, run `m hooks install --harness gemini-cli`.
 
 ### MCP Setup (Optional Complement)
 
@@ -311,7 +313,7 @@ One-command install:
 m hooks install --harness agy --scope project
 ```
 
-Or copy/merge [`../hooks/antigravity.json`](../hooks/antigravity.json) into `.agent/hooks.json` (or `~/.gemini/antigravity/hooks.json`).
+Or copy/merge the POSIX template [`../hooks/antigravity.json`](../hooks/antigravity.json) (official native `momentum-nudge` schema with `PreInvocation` and `PostToolUse`) into `.agents/hooks.json` (workspace) or `~/.gemini/config/hooks.json` (global). On Windows, run `m hooks install --harness agy`.
 
 ### MCP Setup (Optional Complement)
 
@@ -364,7 +366,7 @@ One-command install:
 m hooks install --harness windsurf --scope project
 ```
 
-Or copy/merge [`../hooks/windsurf.json`](../hooks/windsurf.json) into `.windsurf/hooks.json` (or `~/.codeium/windsurf/hooks.json`).
+Or copy/merge the POSIX template [`../hooks/windsurf.json`](../hooks/windsurf.json) into `.windsurf/hooks.json` (or `~/.codeium/windsurf/hooks.json`). On Windows, run `m hooks install --harness windsurf`.
 
 ### MCP Setup (Optional Complement)
 

@@ -127,7 +127,7 @@ For lightweight, deterministic, path- or tool-triggered nudges during active cod
 - **Path A (MCP):** Call `momentum_memory_nudge` (strict `<= 1024` bytes / `<= 1 KiB`, `<10ms`, `$0` LLM cost).
 - **Path B (CLI):**
   ```bash
-  m mem nudge [--workspace "<DIR>"] [--project "<NAME|PATH>"] [--harness "<H>"] [--harness-session "<ID>"] [--tool "<TOOL_NAME>"] [--path "<FILE_PATH>"] [--query "<TEXT>"] [--max-bytes 1024] --json
+  m mem nudge [--workspace "<DIR>"] [--project "<NAME|PATH>"] [--harness "<H>"] [--harness-session "<ID>"] [--tool "<TOOL_NAME>"] [--path "<FILE_PATH>"] [--query "<TEXT>"] [--stdin] [--format json|hook-text|claude-hook|cursor-hook] [--max-bytes 1024] --json
   ```
 - **Automatic Harness Hooks:** When the user wants automatic `PostToolUse` / `UserPromptSubmit` nudges in their harness, install or inspect hooks in one command:
   ```bash

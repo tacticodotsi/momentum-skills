@@ -1,21 +1,21 @@
 # Momentum Phase 1.5 Proactive Hooks (`m mem nudge`)
 
-Proactive hooks run deterministic **Momentum LEDGE 3.5 (`l3.5`)** lookups automatically on `PostToolUse` and `UserPromptSubmit` events so your coding harness gets timely, bounded reminders from `$MOMENTUM_HOME` without waiting for a manual `/recall`.
+Proactive hooks run deterministic **Momentum LEDGE 3.5 (`l3.5`)** lookups automatically on `PostToolUse` and `UserPromptSubmit` (or harness-native equivalents such as `PreInvocation`, `BeforeAgent`/`AfterTool`, `beforeSubmitPrompt`/`postToolUse`, and `pre_user_prompt`/`post_read_code`/`post_write_code`) so your coding harness gets timely, bounded reminders from `$MOMENTUM_HOME` without waiting for a manual `/recall`.
 
 - **Latency & Cost:** `<10ms` local lookup, `$0` LLM cost (pure deterministic local retrieval over `$MOMENTUM_HOME`, no model calls).
 - **Strict Size Cap:** `<= 1024` bytes (`<= 1 KiB`, `--max-bytes 1024`) so proactive nudges never bloat context windows.
-- **Fail-Open Guarantee:** Every hook is designed to exit `0` cleanly and emit nothing disruptive if `m` is missing from `PATH`, returns a non-zero status, or the workspace is unbound (`bound: false`). Hooks never break or block your harness.
+- **Fail-Open & Quiet Stderr Guarantee:** Every hook checks for `m` first, silences stderr, and exits `0` cleanly if `m` is missing from `PATH`, errors, or the workspace is unbound (`bound: false`). Hooks never break or block your harness.
 - **Privacy & Redaction:** Proactive hooks are strictly read-only. They honor `no-save` rules and secret redaction, never write tool outputs to disk, and never echo secrets, API keys, tokens, private keys, or sensitive PII.
 
-## One-Command Hook Manager (`m hooks`)
+## One-Command Hook Manager (`m hooks`, Authoritative Generator)
 
-Instead of editing harness config files by hand, use the built-in `m hooks` command (supports `codex`, `cursor`, `agy`, `gemini-cli`, `windsurf`, `opencode`, and `claude-code`):
+`m hooks print --harness <name>` and `m hooks install --harness <name>` are the **authoritative generators for your OS** (macOS, Linux, and Windows) and harness version. Supported harnesses: `codex`, `cursor`, `agy`, `gemini-cli`, `windsurf`, `opencode`, and `claude-code`.
 
 ```bash
-# Install fail-open proactive hooks (project or user scope)
+# Install OS-native fail-open proactive hooks (project or user scope)
 m hooks install --harness <codex|cursor|agy|gemini-cli|windsurf|opencode|claude-code> [--scope project|user] [--dry-run] [--json]
 
-# Preview exact hook config without writing files
+# Print the authoritative hook config for your OS without writing files
 m hooks print --harness <codex|cursor|agy|gemini-cli|windsurf|opencode|claude-code> [--scope project|user] [--json]
 
 # Check current hook installation status
@@ -25,59 +25,62 @@ m hooks status --harness <codex|cursor|agy|gemini-cli|windsurf|opencode|claude-c
 m hooks uninstall --harness <codex|cursor|agy|gemini-cli|windsurf|opencode|claude-code> [--scope project|user] [--dry-run] [--json]
 ```
 
-## Ready-to-Copy Hook Templates
+## Ready-to-Copy POSIX (`sh`/`bash`/`zsh`) Hook Templates
 
-If you prefer manual configuration, copy or merge the template for your harness:
+> **Platform note (POSIX vs. Windows):** All 6 `hooks/*.json` templates below are **POSIX (`sh`/`bash`/`zsh`) templates** (macOS, Linux, WSL, Git Bash). Do **not** paste POSIX `|| true` commands directly into Windows `cmd.exe` or Windows PowerShell 5.1, where `|| true` fails closed. On Windows, run **`m hooks install --harness <name>`** (recommended) or use the verified PowerShell fail-open wrapper below.
 
-| Harness | Template | Target Config Path | Output Format |
-| --- | --- | --- | --- |
-| Claude Code | [`claude-code.json`](claude-code.json) | `.claude/settings.json` or `~/.claude/settings.json` | `claude-hook` |
-| Cursor | [`cursor.json`](cursor.json) | `.cursor/hooks.json` or `~/.cursor/hooks.json` | `hook-text` |
-| Codex | [`codex.json`](codex.json) | `.codex/hooks.json` or `~/.codex/hooks.json` | `hook-text` |
-| Gemini CLI | [`gemini-cli.json`](gemini-cli.json) | `.gemini/settings.json` or `~/.gemini/settings.json` | `claude-hook` |
-| Antigravity / Agy | [`antigravity.json`](antigravity.json) | `.agent/hooks.json` or `~/.gemini/antigravity/hooks.json` | `hook-text` |
-| Windsurf | [`windsurf.json`](windsurf.json) | `.windsurf/hooks.json` or `~/.codeium/windsurf/hooks.json` | `hook-text` |
+| Harness | POSIX Template | Target Config Path | Output Format | Timeout Unit |
+| --- | --- | --- | --- | --- |
+| Claude Code | [`claude-code.json`](claude-code.json) | `.claude/settings.json` or `~/.claude/settings.json` | `claude-hook` | Seconds (`5`) |
+| Cursor | [`cursor.json`](cursor.json) | `.cursor/hooks.json` or `~/.cursor/hooks.json` | `cursor-hook` | Harness default |
+| Codex | [`codex.json`](codex.json) | `.codex/hooks.json` or `~/.codex/hooks.json` | `hook-text` | Seconds (`5`) |
+| Gemini CLI | [`gemini-cli.json`](gemini-cli.json) | `.gemini/settings.json` or `~/.gemini/settings.json` | `claude-hook` | Milliseconds (`5000`) |
+| Antigravity / Agy | [`antigravity.json`](antigravity.json) | `.agents/hooks.json` or `~/.gemini/config/hooks.json` | `hook-text` | Seconds (`5`) |
+| Windsurf | [`windsurf.json`](windsurf.json) | `.windsurf/hooks.json` or `~/.codeium/windsurf/hooks.json` | `hook-text` | Harness default |
+
+Format summary:
+- `hook-text`: Compact bounded plain text (`<= 1024` bytes) for stdout-based harnesses (Codex, Antigravity / Agy, Windsurf).
+- `claude-hook`: Structured JSON (`hookSpecificOutput.additionalContext`) for Claude Code and Gemini CLI.
+- `cursor-hook`: Cursor's documented hook runner JSON (`{"continue": true}` or `{"continue": true, "additional_context": "..."}`).
+- `json`: Canonical `l3.5` schema (same as `--json`).
 
 For OpenCode (`--harness opencode`), run `m hooks print --harness opencode` or `m hooks install --harness opencode`.
 
-## Fail-Open Shell Helpers (POSIX & PowerShell)
+## Fail-Open Shell Helpers (POSIX & Windows PowerShell)
 
-All templates read the harness hook event payload from `--stdin` and fail open so missing binaries or unbound workspaces never interrupt your editor:
+All hook commands read the harness event payload from `--stdin` and fail open cleanly with zero stderr noise when `m` is missing or the workspace is unbound:
 
-### POSIX (macOS / Linux / Git Bash)
+### POSIX (`sh` / `bash` / `zsh`)
 
-Plain bounded text output (`hook-text`):
-
-```bash
-m mem nudge --stdin --format hook-text --max-bytes 1024 || true
-```
-
-Structured Claude Code / Gemini CLI hook JSON (`claude-hook`):
+Guarded zero-stderr fail-open forms (used in all 6 `hooks/*.json` templates):
 
 ```bash
-m mem nudge --stdin --format claude-hook --max-bytes 1024 || true
+# Plain bounded text (Codex, Antigravity / Agy, Windsurf)
+command -v m >/dev/null 2>&1 && m mem nudge --stdin --format hook-text --max-bytes 1024 2>/dev/null || true
+
+# Claude Code / Gemini CLI structured hook JSON
+command -v m >/dev/null 2>&1 && m mem nudge --stdin --format claude-hook --max-bytes 1024 2>/dev/null || true
+
+# Cursor hook runner JSON ({"continue": true, ...})
+command -v m >/dev/null 2>&1 && m mem nudge --stdin --format cursor-hook --max-bytes 1024 2>/dev/null || true
 ```
 
-Optional explicit binary check before invoking:
+### Windows (PowerShell 5.1+ / `cmd.exe` Safe)
 
-```bash
-command -v m >/dev/null 2>&1 && m mem nudge --stdin --format hook-text --max-bytes 1024 || true
-```
-
-### Windows PowerShell
+On Windows, prefer `m hooks install --harness <name>` (which emits an OS-native fail-open command automatically). For manual configuration, wrap the call in PowerShell so missing binaries or errors always exit `0` silently (never use POSIX `|| true` in `cmd.exe` or PowerShell 5.1):
 
 ```powershell
-powershell -NoProfile -Command "try { if (Get-Command m -ErrorAction SilentlyContinue) { $input | m mem nudge --stdin --format hook-text --max-bytes 1024 } } catch {}; exit 0"
+powershell -NoProfile -Command "try { if (Get-Command m -ErrorAction SilentlyContinue) { $input | m mem nudge --stdin --format hook-text --max-bytes 1024 2>$null } } catch {}; exit 0"
 ```
 
-Use `--format claude-hook` in place of `--format hook-text` for Claude Code and Gemini CLI hooks. Running `m hooks install --harness <name>` selects the right OS-native fail-open command automatically.
+Substitute `--format claude-hook` (Claude Code, Gemini CLI) or `--format cursor-hook` (Cursor) as needed for the target harness.
 
 ## Canonical `nudge` CLI & JSON Schema
 
 Full CLI signature (identical on `m mem nudge`, `m nudge`, and `momentumd mem nudge`):
 
 ```text
-nudge [--workspace <DIR>] [--project <NAME|PATH>] [--harness <H>] [--harness-session <ID>] [--tool <TOOL_NAME>] [--path <FILE_PATH>] [--query <TEXT>] [--stdin] [--format json|hook-text|claude-hook] [--max-bytes 1024] [--json]
+nudge [--workspace <DIR>] [--project <NAME|PATH>] [--harness <H>] [--harness-session <ID>] [--tool <TOOL_NAME>] [--path <FILE_PATH>] [--query <TEXT>] [--stdin] [--format json|hook-text|claude-hook|cursor-hook] [--max-bytes 1024] [--json]
 ```
 
 Canonical JSON output schema (`--json` or `--format json`):
@@ -90,7 +93,7 @@ Canonical JSON output schema (`--json` or `--format json`):
   "project": "momentum-api",
   "session_id": "sess_01j9example",
   "elapsed_ms": 3,
-  "hit_count": 2,
+  "hit_count": 1,
   "truncated": false,
   "items": [
     {
